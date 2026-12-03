@@ -17,7 +17,7 @@
 //
 // What to change for your own site: the labels and the words. Keep the hidden fields and the notice.
 import { unstable_rethrow } from 'next/navigation'
-import { createContext, use, useActionState, useEffect, useRef } from 'react'
+import { createContext, use, useActionState, useEffect, useRef, useState } from 'react'
 import { BookingProblem } from '@/components/site/BookingProblem'
 import { BookingSubmitButton } from '@/components/site/BookingSubmitButton'
 import { FieldError } from '@/components/site/FieldError'
@@ -31,7 +31,7 @@ import type { Repair } from '@/payload-types'
 import type { BookingField, BookingResult, BookingValues } from '@/tasks/book-slot/createBooking'
 import { saveBooking } from '@/tasks/book-slot/saveBooking'
 import { typedValues } from '@/tasks/book-slot/typedValues'
-
+import { formatPrice } from '@/lib/format'
 type BookingFormProps = {
   // The clinic's slug: the server checks that the chosen time belongs to this clinic.
   clinic: string
@@ -82,6 +82,8 @@ async function sendBooking(previous: BookingResult | null, formData: FormData): 
 function RepairChoice({ repairs }: { repairs: BookingFormProps['repairs'] }) {
   // The repairs ticked in the last send, so they stay ticked when the form comes back.
   const sent = useSentValues()
+  const [selectedRepairs, setSelectedRepairs] = useState<string[]>(sent.repairs ?? [])
+const totalPrice = repairs.filter((repair) => selectedRepairs.includes(String(repair.id))).reduce((sum, repair) => sum + repair.price, 0)
   return (
     <fieldset className="grid gap-3">
       <legend className="mb-1 font-semibold">
@@ -96,11 +98,27 @@ function RepairChoice({ repairs }: { repairs: BookingFormProps['repairs'] }) {
         const label = repair.name
         return (
           <label key={repair.id} className="flex min-h-11 items-center gap-3">
-            <input type="checkbox" name="repairs" value={repair.id} defaultChecked={sent.repairs?.includes(String(repair.id))} className="size-5 accent-ink" />
+            <input
+  type="checkbox"
+  name="repairs"
+  value={repair.id}
+  checked={selectedRepairs.includes(String(repair.id))}
+  onChange={(e) => {
+    const id = String(repair.id)
+    const checked = e.target.checked
+    setSelectedRepairs((previous) =>
+      checked ? [...previous, id] : previous.filter((item) => item !== id)
+    )
+  }}
+  className="size-5 accent-ink"
+/>
             {label}
           </label>
         )
       })}
+      <p className="font-semibold" aria-live="polite">
+  Estimated total: {formatPrice(totalPrice)}
+</p>
     </fieldset>
   )
 }
